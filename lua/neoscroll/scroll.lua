@@ -88,6 +88,13 @@ function scroll:set_up()
     end
     vim.bo.syntax = "OFF"
   end
+  -- Switch foldmethod=expr to manual during animation to avoid
+  -- re-evaluating foldexpr on every frame
+  local foldmethod = vim.wo.foldmethod
+  if foldmethod == 'expr' then
+    self.saved_foldmethod = foldmethod
+    vim.wo.foldmethod = 'manual'
+  end
   -- Assign number of lines to scroll
   self.target_line = self.lines
 end
@@ -110,6 +117,11 @@ function scroll:tear_down()
         vim.cmd("TSBufEnable highlight")
       end
     end
+  end
+  -- Restore foldmethod if we switched it
+  if self.saved_foldmethod then
+    vim.wo.foldmethod = self.saved_foldmethod
+    self.saved_foldmethod = nil
   end
   if config.post_hook ~= nil then
     config.post_hook(self.opts.info)
@@ -166,6 +178,7 @@ function scroll:scroll_one_line(lines_to_scroll, scroll_window, scroll_cursor)
   local initial_winline = vim.api.nvim_win_call(self.opts.winid, vim.fn.winline)
   local initial_cursor_line = vim.api.nvim_win_get_cursor(self.opts.winid)[1]
   local cursor_scroll_cmd = lines_to_scroll > 0 and "gj" or "gk"
+
   local cursor_scroll_args = scroll_cursor and cursor_scroll_cmd or ""
   local window_scroll_cmd = lines_to_scroll > 0 and ctrl_e or ctrl_y
   local window_scroll_args = scroll_window and window_scroll_cmd or ""
@@ -175,6 +188,7 @@ function scroll:scroll_one_line(lines_to_scroll, scroll_window, scroll_cursor)
   if not success then
     return false
   end
+
   local scrolled_lines = lines_to_scroll > 0 and 1 or -1
 
   if scroll_cursor and scroll_window then
